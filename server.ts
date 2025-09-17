@@ -38,7 +38,6 @@ const ALLOWED_HOSTS = process.env.ALLOWED_HOSTS
     ? new Set(process.env.ALLOWED_HOSTS.split(",").map(s => s.trim()).filter(Boolean))
     : DEFAULT_ALLOWED_HOSTS;
 
-// --- Хоп-бай-хоп заголовки ---
 const HOP_BY_HOP = new Set([
     "connection",
     "keep-alive",
@@ -50,10 +49,8 @@ const HOP_BY_HOP = new Set([
     "upgrade",
 ]);
 
-// --- OPTIONS (preflight) ---
 app.options("/proxy", (_req, res) => res.sendStatus(204));
 
-// --- Проксирование запроса ---
 app.all("/proxy", async (req: Request, res: Response) => {
     try {
         const rawUrl = req.query.url;
@@ -67,7 +64,6 @@ app.all("/proxy", async (req: Request, res: Response) => {
 
         const method = req.method;
 
-        // --- Заголовки запроса ---
         const outHeaders = new Headers();
         for (const [k, v] of Object.entries(req.headers)) {
             const key = k.toLowerCase();
@@ -76,18 +72,15 @@ app.all("/proxy", async (req: Request, res: Response) => {
             if (value !== "undefined") outHeaders.set(key, value);
         }
 
-        // --- Тело запроса ---
         const hasBody = !["GET", "HEAD"].includes(method.toUpperCase());
         const body = hasBody ? Readable.toWeb(req) : undefined;
 
-        // --- Fetch к upstream ---
         const upstream = await fetch(target, {
             method,
             headers: outHeaders,
             ...(body ? { body, duplex: "half" } : {}),
         });
 
-        // --- Статус и заголовки ответа ---
         res.status(upstream.status);
         upstream.headers.forEach((value, key) => {
             const k = key.toLowerCase();
@@ -95,11 +88,9 @@ app.all("/proxy", async (req: Request, res: Response) => {
             res.setHeader(key, value);
         });
 
-        // --- CORS заголовки ---
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader("Access-Control-Expose-Headers", "*");
 
-        // --- Проксирование тела напрямую ---
         if (!upstream.body) return res.end();
         Readable.fromWeb(upstream.body as any).pipe(res);
 
@@ -109,7 +100,6 @@ app.all("/proxy", async (req: Request, res: Response) => {
     }
 });
 
-// --- Запуск сервера ---
 const PORT = process.env.PORT || 8080;
 app.listen(PORT, () => {
     console.log(`🔗 Proxy listening on :${PORT}`);
